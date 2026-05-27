@@ -1,5 +1,10 @@
 # 🏥 Sistema Distribuido de Historia Clínica Electrónica FHIR R4
 
+sed -i '/## 📝 Licencia/i\
+## 🎥 Evidencia en Video\
+\
+- [Video demostrativo del sistema](https://youtu.be/ve7P3n8dbK0) (YouTube, acceso privado)
+
 [![FHIR R4](https://img.shields.io/badge/FHIR-R4-blue)](https://hl7.org/fhir/R4/)
 [![Docker](https://img.shields.io/badge/Docker-29.5+-2496ED)](https://docker.com)
 [![HAPI FHIR](https://img.shields.io/badge/HAPI_FHIR-6.8.0-green)](https://hapifhir.io/)
