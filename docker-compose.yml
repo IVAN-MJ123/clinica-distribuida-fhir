@@ -1,0 +1,231 @@
+networks:
+  red-clinica:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  pgdata-sincelejo:
+  pgdata-bogota:
+  pgdata-medellin:
+
+services:
+  postgres-sincelejo:
+    image: postgres:15-alpine
+    container_name: db-sincelejo
+    hostname: db.sincelejo.clinica.local
+    environment:
+      POSTGRES_DB: hapi_fhir
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: HapiFhir2024!
+    volumes:
+      - pgdata-sincelejo:/var/lib/postgresql/data
+      - ./docker/postgres-nodo1/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.10
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi -d hapi_fhir"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 128m
+
+  postgres-bogota:
+    image: postgres:15-alpine
+    container_name: db-bogota
+    hostname: db.bogota.clinica.local
+    environment:
+      POSTGRES_DB: hapi_fhir
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: HapiFhir2024!
+    volumes:
+      - pgdata-bogota:/var/lib/postgresql/data
+      - ./docker/postgres-nodo2/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.20
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi -d hapi_fhir"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 128m
+
+  postgres-medellin:
+    image: postgres:15-alpine
+    container_name: db-medellin
+    hostname: db.medellin.clinica.local
+    environment:
+      POSTGRES_DB: hapi_fhir
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: HapiFhir2024!
+    volumes:
+      - pgdata-medellin:/var/lib/postgresql/data
+      - ./docker/postgres-nodo3/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.30
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi -d hapi_fhir"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    mem_limit: 128m
+
+  hapi-sincelejo:
+    image: hapiproject/hapi:v6.8.0
+    container_name: fhir-sincelejo
+    hostname: fhir.sincelejo.clinica.local
+    depends_on:
+      postgres-sincelejo:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://db.sincelejo.clinica.local:5432/hapi_fhir"
+      SPRING_DATASOURCE_USERNAME: "hapi"
+      SPRING_DATASOURCE_PASSWORD: "HapiFhir2024!"
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.postgresql.Driver"
+      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: "ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect"
+      HAPI_FHIR_SERVER_NAME: "Hospital Sincelejo - Nodo Caribe"
+      HAPI_FHIR_SERVER_VERSION: "R4"
+      HAPI_FHIR_CORS_ENABLED: "true"
+      JAVA_OPTS: "-Xmx1g -Xms512m"
+    volumes:
+      - ./configs/hapifhir-nodo1/application.yaml:/app/config/application.yaml
+    ports:
+      - "8080:8080"
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.11
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/fhir/metadata"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+    mem_limit: 1500m
+
+  hapi-bogota:
+    image: hapiproject/hapi:v6.8.0
+    container_name: fhir-bogota
+    hostname: fhir.bogota.clinica.local
+    depends_on:
+      postgres-bogota:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://db.bogota.clinica.local:5432/hapi_fhir"
+      SPRING_DATASOURCE_USERNAME: "hapi"
+      SPRING_DATASOURCE_PASSWORD: "HapiFhir2024!"
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.postgresql.Driver"
+      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: "ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect"
+      HAPI_FHIR_SERVER_NAME: "Hospital Bogotá - Nodo Centro"
+      HAPI_FHIR_SERVER_VERSION: "R4"
+      HAPI_FHIR_CORS_ENABLED: "true"
+      JAVA_OPTS: "-Xmx1g -Xms512m"
+    volumes:
+      - ./configs/hapifhir-nodo1/application.yaml:/app/config/application.yaml
+    ports:
+      - "8081:8080"
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.21
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/fhir/metadata"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+    mem_limit: 1500m
+
+  hapi-medellin:
+    image: hapiproject/hapi:v6.8.0
+    container_name: fhir-medellin
+    hostname: fhir.medellin.clinica.local
+    depends_on:
+      postgres-medellin:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://db.medellin.clinica.local:5432/hapi_fhir"
+      SPRING_DATASOURCE_USERNAME: "hapi"
+      SPRING_DATASOURCE_PASSWORD: "HapiFhir2024!"
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: "org.postgresql.Driver"
+      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: "ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect"
+      HAPI_FHIR_SERVER_NAME: "Hospital Medellín - Nodo Antioquia"
+      HAPI_FHIR_SERVER_VERSION: "R4"
+      HAPI_FHIR_CORS_ENABLED: "true"
+      JAVA_OPTS: "-Xmx1g -Xms512m"
+    volumes:
+      - ./configs/hapifhir-nodo1/application.yaml:/app/config/application.yaml
+    ports:
+      - "8082:8080"
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.31
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/fhir/metadata"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+    mem_limit: 1500m
+
+  frontend:
+    image: nginx:alpine
+    container_name: frontend-clinica
+    ports:
+      - "3001:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./configs/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.100
+    depends_on:
+      - hapi-sincelejo
+      - hapi-bogota
+      - hapi-medellin
+    restart: unless-stopped
+    mem_limit: 64m
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./configs/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.200
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    mem_limit: 128m
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./configs/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+    networks:
+      red-clinica:
+        ipv4_address: 172.20.0.201
+    ports:
+      - "3002:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    mem_limit: 256m

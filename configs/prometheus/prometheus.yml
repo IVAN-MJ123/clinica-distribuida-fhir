@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: 'hapi-sincelejo'
+    static_configs:
+      - targets: ['172.20.0.11:8080']
+        labels: { nodo: 'sincelejo' }
+  - job_name: 'hapi-bogota'
+    static_configs:
+      - targets: ['172.20.0.21:8080']
+        labels: { nodo: 'bogota' }
+  - job_name: 'hapi-medellin'
+    static_configs:
+      - targets: ['172.20.0.31:8080']
+        labels: { nodo: 'medellin' }

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clínica Distribuida | HCE FHIR R4</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <style>
+        .login-overlay { position: fixed; inset: 0; z-index: 9999; background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #2563eb 100%); display: flex; align-items: center; justify-content: center; }
+        .login-overlay.hidden { display: none; }
+        .login-card { background: rgba(255,255,255,0.08); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.15); border-radius: 24px; padding: 3rem 2.5rem; width: 420px; max-width: 90vw; box-shadow: 0 25px 60px rgba(0,0,0,0.4); animation: fadeInUp 0.6s ease; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .login-logo { text-align: center; margin-bottom: 2rem; font-size: 3rem; color: white; }
+        .login-card h2 { color: white; text-align: center; font-weight: 600; margin-bottom: 0.5rem; }
+        .login-card p { color: rgba(255,255,255,0.6); text-align: center; font-size: 0.9rem; margin-bottom: 2rem; }
+        .login-input-group { position: relative; margin-bottom: 1.25rem; }
+        .login-input-group i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: rgba(255,255,255,0.5); font-size: 1.1rem; }
+        .login-input-group input { width: 100%; padding: 14px 16px 14px 48px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; color: white; font-size: 1rem; font-family: 'Inter', sans-serif; outline: none; transition: all 0.3s; }
+        .login-input-group input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.3); }
+        .login-input-group input::placeholder { color: rgba(255,255,255,0.35); }
+        .btn-login { width: 100%; padding: 14px; background: linear-gradient(135deg, #2563eb, #1d4ed8); border: none; border-radius: 12px; color: white; font-size: 1rem; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.3s; margin-top: 0.5rem; }
+        .btn-login:hover { background: linear-gradient(135deg, #1d4ed8, #1e40af); transform: translateY(-1px); box-shadow: 0 10px 25px rgba(37,99,235,0.4); }
+        .btn-login:disabled { opacity: 0.5; cursor: not-allowed; }
+        .login-error { color: #fca5a5; text-align: center; font-size: 0.85rem; margin-top: 1rem; display: none; }
+        .login-error.visible { display: block; animation: fadeInUp 0.3s ease; }
+        .login-hint { color: rgba(255,255,255,0.4); text-align: center; font-size: 0.75rem; margin-top: 1.5rem; }
+        .login-hint span { color: rgba(255,255,255,0.6); font-weight: 500; }
+    </style>
+</head>
+<body>
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-card">
+            <div class="login-logo"><i class="fa-solid fa-hospital"></i></div>
+            <h2>Clínica Distribuida</h2>
+            <p id="login-subtitle">Sistema de Historia Clínica Electrónica</p>
+            <div id="form-profesional">
+                <div class="login-input-group"><i class="fa-solid fa-user"></i><input type="text" id="login-username" placeholder="Usuario"></div>
+                <div class="login-input-group"><i class="fa-solid fa-lock"></i><input type="password" id="login-password" placeholder="Contraseña"></div>
+                <button class="btn-login" id="btn-login"><i class="fa-solid fa-right-to-bracket"></i> Iniciar Sesión</button>
+                <div class="login-error" id="login-error">Usuario o contraseña incorrectos</div>
+                <div class="login-hint">Usuarios: <span>admin</span> / <span>medico</span> / <span>enfermero</span> / <span>admision</span> &nbsp;|&nbsp; Clave: <span>...123</span></div>
+                <div class="login-hint" style="margin-top:10px;"><a href="#" id="btn-soy-paciente" style="color: #93c5fd; text-decoration: underline;">Soy paciente - Descargar mi Historia Clínica</a></div>
+            </div>
+            <div id="form-paciente" style="display:none;">
+                <p style="color: rgba(255,255,255,0.8); text-align:center; margin-bottom:1rem;">Ingrese su número de documento para descargar su Historia Clínica</p>
+                <div class="login-input-group"><i class="fa-solid fa-id-card"></i><input type="text" id="paciente-documento" placeholder="Número de documento"></div>
+                <button class="btn-login" id="btn-descargar-paciente"><i class="fa-solid fa-download"></i> Descargar Historia Clínica</button>
+                <div class="login-error" id="paciente-error">No se encontró un paciente con ese documento</div>
+                <div class="login-hint" style="margin-top:10px;"><a href="#" id="btn-volver-login" style="color: #93c5fd; text-decoration: underline;">← Volver al inicio de sesión</a></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-dashboard" style="display:none">
+        <header class="topbar">
+            <div class="topbar-brand"><i class="fa-solid fa-hospital"></i><span>Clínica Distribuida</span></div>
+            <div class="topbar-center"><span class="badge-nodo" id="badge-nodo-activo">Nodo: Auto</span></div>
+            <div class="topbar-actions">
+                <div class="sync-indicator" id="sync-indicator"><i class="fa-solid fa-rotate fa-spin"></i><span>Sincronizando...</span></div>
+                <button class="btn-icon" id="btn-logout" title="Cerrar sesión"><i class="fa-solid fa-right-from-bracket"></i></button>
+            </div>
+        </header>
+        <div class="app-container">
+            <nav class="sidebar">
+                <div class="sidebar-header"><i class="fa-solid fa-heart-pulse"></i><span>HC Electrónica</span></div>
+                <ul class="nav-menu" id="nav-menu">
+                    <li class="nav-item active" data-module="admision"><i class="fa-solid fa-user-plus"></i><span>Admisión</span></li>
+                    <li class="nav-item" data-module="triage"><i class="fa-solid fa-kit-medical"></i><span>Triage</span></li>
+                    <li class="nav-item" data-module="medico"><i class="fa-solid fa-stethoscope"></i><span>Médico</span></li>
+                    <li class="nav-item" data-module="resultados"><i class="fa-solid fa-folder-open"></i><span>Resultados / HC</span></li>
+                    <li class="nav-item" data-module="reportes"><i class="fa-solid fa-chart-pie"></i><span>Reportes</span></li>
+                </ul>
+                <div class="sidebar-footer">
+                    <div class="nodos-status">
+                        <span class="nodo-dot online" id="dot-sincelejo"></span>
+                        <span class="nodo-dot online" id="dot-bogota"></span>
+                        <span class="nodo-dot online" id="dot-medellin"></span>
+                        <span>Nodos</span>
+                    </div>
+                </div>
+            </nav>
+            <main class="main-content" id="main-content"></main>
+        </div>
+        <div class="toast-container" id="toast-container"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/sync-status.js"></script>
+    <script src="js/lib/charts.js"></script>
+    <script src="js/modules/admision.js"></script>
+    <script src="js/modules/triage.js"></script>
+    <script src="js/modules/medico.js"></script>
+    <script src="js/modules/resultados.js"></script>
+    <script src="js/modules/reportes.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.getElementById('btn-login').addEventListener('click', async function() {
+            const btn = this; btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Ingresando...';
+            document.getElementById('login-error').classList.remove('visible');
+            try {
+                await Auth.login(document.getElementById('login-username').value.trim(), document.getElementById('login-password').value);
+                document.getElementById('login-overlay').classList.add('hidden');
+                document.getElementById('app-dashboard').style.display = 'block';
+                document.getElementById('btn-logout').addEventListener('click', () => Auth.logout());
+                App.init();
+            } catch(e) { document.getElementById('login-error').classList.add('visible'); btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Iniciar Sesión'; }
+        });
+        document.getElementById('login-password').addEventListener('keypress', function(e) { if (e.key === 'Enter') document.getElementById('btn-login').click(); });
+        document.getElementById('btn-soy-paciente').addEventListener('click', function(e) {
+            e.preventDefault();
+            document.getElementById('form-profesional').style.display = 'none';
+            document.getElementById('form-paciente').style.display = 'block';
+            document.getElementById('login-subtitle').textContent = 'Portal del Paciente';
+        });
+        document.getElementById('btn-volver-login').addEventListener('click', function(e) {
+            e.preventDefault();
+            document.getElementById('form-paciente').style.display = 'none';
+            document.getElementById('form-profesional').style.display = 'block';
+            document.getElementById('login-subtitle').textContent = 'Sistema de Historia Clínica Electrónica';
+            document.getElementById('paciente-error').classList.remove('visible');
+        });
+        document.getElementById('btn-descargar-paciente').addEventListener('click', async function() {
+            const btn = this; const documento = document.getElementById('paciente-documento').value.trim();
+            if (!documento) { document.getElementById('paciente-error').textContent = 'Ingrese un número de documento'; document.getElementById('paciente-error').classList.add('visible'); return; }
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Buscando...';
+            document.getElementById('paciente-error').classList.remove('visible');
+            try {
+                const nodos = ['sincelejo', 'bogota', 'medellin']; let paciente = null;
+                for (const nid of nodos) {
+                    try { const r = await fetch(`http://localhost:${nid==='sincelejo'?'8080':nid==='bogota'?'8081':'8082'}/fhir/Patient?identifier=${encodeURIComponent(documento)}`); if (r.ok) { const d = await r.json(); if (d.entry&&d.entry.length>0) { paciente = d.entry[0].resource; break; } } } catch(e) {}
+                    try { const r = await fetch(`http://localhost:${nid==='sincelejo'?'8080':nid==='bogota'?'8081':'8082'}/fhir/Patient?name=${encodeURIComponent(documento)}`); if (r.ok) { const d = await r.json(); if (d.entry&&d.entry.length>0) { paciente = d.entry[0].resource; break; } } } catch(e) {}
+                }
+                if (!paciente) throw new Error('No se encontró un paciente con ese documento');
+                const pid = paciente.id; let obs=[], cond=[], meds=[];
+                try { const r = await fetch(`http://localhost:8080/fhir/Observation?patient=${pid}&_count=100`); if (r.ok) { const d = await r.json(); if (d.entry) obs = d.entry.map(e=>e.resource); } } catch(e) {}
+                try { const r = await fetch(`http://localhost:8080/fhir/Condition?patient=${pid}&_count=100`); if (r.ok) { const d = await r.json(); if (d.entry) cond = d.entry.map(e=>e.resource); } } catch(e) {}
+                try { const r = await fetch(`http://localhost:8080/fhir/MedicationRequest?patient=${pid}&_count=100`); if (r.ok) { const d = await r.json(); if (d.entry) meds = d.entry.map(e=>e.resource); } } catch(e) {}
+                const { jsPDF } = window.jspdf || jspdf; const doc = new jsPDF('p','mm','a4');
+                const name = paciente.name?.[0]||{}; const fullName = `${name.given?.[0]||''} ${name.family||''}`; const numDoc = documento;
+                const gender = paciente.gender==='male'?'Masculino':paciente.gender==='female'?'Femenino':'N/A';
+                const birthDate = paciente.birthDate||'N/A'; const nodoOrigenExt = paciente.extension?.find(ext=>ext.url==='http://example.org/nodo-origen');
+                const nodoOrigen = nodoOrigenExt?.valueString||'No especificado'; const fechaEmision = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'}); let y = 20;
+                doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(37,99,235); doc.text('CLÍNICA DISTRIBUIDA',105,y,null,null,'center'); y+=8;
+                doc.setFontSize(12); doc.setTextColor(100); doc.text('Historia Clínica Electrónica - FHIR R4',105,y,null,null,'center'); y+=8;
+                doc.setDrawColor(37,99,235); doc.setLineWidth(0.5); doc.line(14,y,196,y); y+=6;
+                doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(30); doc.text('DATOS DEL PACIENTE',14,y); y+=8;
+                doc.setFont('helvetica','normal'); doc.setFontSize(11);
+                [['Nombre:',fullName],['Número Doc:',numDoc],['Género:',gender],['Fecha Nac.:',birthDate],['Nodo Origen:',nodoOrigen],['Fecha Emisión:',fechaEmision]].forEach(([l,v])=>{doc.setFont('helvetica','bold');doc.text(l,14,y);doc.setFont('helvetica','normal');doc.text(v,55,y);y+=6;});
+                y+=4; doc.line(14,y,196,y); y+=6;
+                const addSection = (t,items,fmt)=>{if(y>250){doc.addPage();y=20;}doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(37,99,235);doc.text(t,14,y);y+=7;doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(50);if(!items||items.length===0){doc.setFont('helvetica','italic');doc.text('No se registraron datos.',14,y);y+=6;}else{items.forEach(i=>{if(y>270){doc.addPage();y=20;}doc.text(fmt(i),14,y);y+=5;});}y+=4;doc.line(14,y,196,y);y+=6;};
+                addSection('SIGNOS VITALES (Observations)',obs,o=>{const c=o.code?.coding?.[0]?.display||'Signo vital';const v=o.valueQuantity?`${o.valueQuantity.value} ${o.valueQuantity.unit||''}`:'N/A';const d=o.effectiveDateTime?new Date(o.effectiveDateTime).toLocaleDateString('es-CO'):'S/F';return`${d} - ${c}: ${v}`;});
+                addSection('DIAGNÓSTICOS (Conditions)',cond,c=>{const d=c.code?.coding?.[0]?.display||'Diagnóstico';const s=c.clinicalStatus?.coding?.[0]?.code||'N/A';const dt=c.recordedDate?new Date(c.recordedDate).toLocaleDateString('es-CO'):'S/F';return`${dt} - ${d} (Estado: ${s})`;});
+                addSection('PRESCRIPCIONES (MedicationRequests)',meds,m=>{const d=m.medicationCodeableConcept?.coding?.[0]?.display||'Medicamento';const ds=m.dosageInstruction?.[0]?.text||'Sin instrucciones';const dt=m.authoredOn?new Date(m.authoredOn).toLocaleDateString('es-CO'):'S/F';return`${dt} - ${d} (Dosis: ${ds})`;});
+                doc.setFont('helvetica','italic');doc.setFontSize(9);doc.setTextColor(150);doc.text(`Documento generado automáticamente por el Sistema de Historia Clínica Electrónica - ${fechaEmision}`,105,285,null,null,'center');
+                doc.save(`HistoriaClinica_${numDoc}.pdf`); btn.innerHTML = '<i class="fa-solid fa-check"></i> Descargado';
+                setTimeout(()=>{btn.innerHTML='<i class="fa-solid fa-download"></i> Descargar Historia Clínica';btn.disabled=false;},2000);
+            } catch(e) { document.getElementById('paciente-error').textContent = e.message; document.getElementById('paciente-error').classList.add('visible'); btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-download"></i> Descargar Historia Clínica'; }
+        });
+        if (Auth.isLoggedIn()) { document.getElementById('login-overlay').classList.add('hidden'); document.getElementById('app-dashboard').style.display='block'; document.getElementById('btn-logout').addEventListener('click',()=>Auth.logout()); App.init(); }
+    </script>
+</body>
+</html>
